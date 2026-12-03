@@ -75,6 +75,71 @@ What else I could have used: MySQL (almost the same), or DynamoDB / MongoDB. Tho
 well, but it is harder to ask "which reminders are due now?" and I would lose unique rules
 and transactions.
 
+How the tables connect (PK is the primary key of a table, FK is a foreign key, a column
+that points to the primary key of another table):
+
+```mermaid
+erDiagram
+    users ||--o{ payees : "has many"
+    payees ||--o{ occurrences : "one bill per month"
+    users ||--o{ occurrences : "owns"
+    occurrences ||--o{ notifications : "has many reminders"
+
+    users {
+        int id PK
+        string name
+        string phone
+        string timezone
+        string push_token
+        datetime created_at
+    }
+    payees {
+        int id PK
+        int user_id FK
+        string name
+        string category
+        int amount_paise
+        int due_day
+        int remind_hour
+        datetime deleted_at
+        datetime created_at
+        datetime updated_at
+    }
+    occurrences {
+        int id PK
+        int payee_id FK
+        int user_id FK
+        string period "unique together with payee_id"
+        date due_date
+        int amount_paise
+        string status
+        datetime paid_at
+        datetime snoozed_until
+        datetime created_at
+    }
+    notifications {
+        int id PK
+        int occurrence_id FK
+        datetime send_at "unique together with occurrence_id"
+        string status
+        int attempts
+        string last_error
+        datetime sent_at
+        string channel
+    }
+```
+
+In plain words:
+
+- One user has many payees (users.id is the primary key, payees.user_id points to it).
+- One payee has many occurrences, one for each month (occurrences.payee_id points to payees.id).
+- One occurrence has many notifications, for example 3 normal reminders plus any snoozes
+  (notifications.occurrence_id points to occurrences.id).
+- occurrences also keeps user_id, copied from the payee. It is a shortcut so the home screen
+  can find a user's bills without joining the payees table.
+- Two unique rules are not visible in the picture: (payee_id, period) on occurrences and
+  (occurrence_id, send_at) on notifications. They stop duplicate bills and duplicate reminders.
+
 users
 - id: primary key
 - name, phone: who they are and where an SMS can go
